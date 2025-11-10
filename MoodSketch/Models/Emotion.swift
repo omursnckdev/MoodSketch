@@ -13,7 +13,7 @@ struct EmotionAnalysis: Codable {
     let secondaryEmotions: [String]
     let artPrompt: String
     let colorPalette: [String]
-    let artStyle: String
+    var artStyle: String
 
     var description: String {
         """

@@ -14,13 +14,17 @@ struct Artwork: Identifiable, Codable {
     let emotionAnalysis: EmotionAnalysis
     let imageURL: String
     let createdAt: Date
+    var localImagePath: String?
+    var cloudImageURL: String?
 
-    init(emotionInput: String, emotionAnalysis: EmotionAnalysis, imageURL: String) {
-        self.id = UUID()
+    init(id: UUID = UUID(), emotionInput: String, emotionAnalysis: EmotionAnalysis, imageURL: String, createdAt: Date = Date(), localImagePath: String? = nil, cloudImageURL: String? = nil) {
+        self.id = id
         self.emotionInput = emotionInput
         self.emotionAnalysis = emotionAnalysis
         self.imageURL = imageURL
-        self.createdAt = Date()
+        self.createdAt = createdAt
+        self.localImagePath = localImagePath
+        self.cloudImageURL = cloudImageURL
     }
 }
 
