@@ -13,6 +13,7 @@ struct ArtDisplayView: View {
     @State private var isLoading = true
     @State private var showShareSheet = false
     let onCreateNew: () -> Void
+    var onSave: (() -> Void)? = nil
 
     var body: some View {
         ScrollView {
@@ -116,6 +117,29 @@ struct ArtDisplayView: View {
 
                 // Action Buttons
                 VStack(spacing: 12) {
+                    // Save button
+                    if let onSave = onSave {
+                        Button(action: onSave) {
+                            HStack {
+                                Image(systemName: "square.and.arrow.down.fill")
+                                Text("Save to Gallery")
+                                    .fontWeight(.semibold)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                            .background(
+                                LinearGradient(
+                                    colors: [.purple, .blue],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                            )
+                            .foregroundColor(.white)
+                            .cornerRadius(12)
+                        }
+                        .disabled(image == nil)
+                    }
+
                     Button(action: {
                         showShareSheet = true
                     }) {

@@ -12,6 +12,7 @@ class MoodSketchViewModel: ObservableObject {
     @Published var emotionText = ""
     @Published var generationState: GenerationState = .idle
     @Published var currentArtwork: Artwork?
+    @Published var selectedStyle: ArtStyle = .impressionist
 
     private var geminiService: GeminiService
     private var imageService: ImageGenerationService
@@ -27,11 +28,17 @@ class MoodSketchViewModel: ObservableObject {
         do {
             // Step 1: Analyze emotion
             generationState = .analyzingEmotion
-            let analysis = try await geminiService.analyzeEmotion(emotionText)
+            var analysis = try await geminiService.analyzeEmotion(emotionText)
 
-            // Step 2: Enhance prompt
+            // Override art style with user selection
+            analysis.artStyle = selectedStyle.rawValue
+
+            // Step 2: Enhance prompt with selected style
             generationState = .generatingPrompt
-            let enhancedPrompt = try await geminiService.enhancePromptForDallE(analysis)
+            var enhancedPrompt = try await geminiService.enhancePromptForDallE(analysis)
+
+            // Add style modifier
+            enhancedPrompt = "\(enhancedPrompt), \(selectedStyle.promptModifier)"
 
             print("🎨 Enhanced Prompt: \(enhancedPrompt)")
 
@@ -64,7 +71,10 @@ class MoodSketchViewModel: ObservableObject {
 
 struct ContentView: View {
     @StateObject private var viewModel: MoodSketchViewModel
+    @StateObject private var storageService = StorageService.shared
     @State private var showingSettings = false
+    @State private var showingStyleSelector = false
+    @State private var showingSaveOptions = false
 
     init() {
         // Read API keys from environment or UserDefaults
@@ -82,15 +92,54 @@ struct ContentView: View {
             ZStack {
                 switch viewModel.generationState {
                 case .idle, .error:
-                    EmotionInputView(
-                        emotionText: $viewModel.emotionText,
-                        onSubmit: {
-                            Task {
-                                await viewModel.generateArtwork()
+                    VStack(spacing: 20) {
+                        // Style selector button
+                        Button {
+                            showingStyleSelector = true
+                        } label: {
+                            HStack {
+                                Image(systemName: viewModel.selectedStyle.icon)
+                                    .foregroundStyle(.white)
+
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Art Style")
+                                        .font(.caption)
+                                        .foregroundStyle(.white.opacity(0.8))
+
+                                    Text(viewModel.selectedStyle.rawValue)
+                                        .font(.subheadline.bold())
+                                        .foregroundStyle(.white)
+                                }
+
+                                Spacer()
+
+                                Image(systemName: "chevron.right")
+                                    .foregroundStyle(.white.opacity(0.6))
                             }
-                        },
-                        isLoading: viewModel.generationState.isLoading
-                    )
+                            .padding()
+                            .background(
+                                LinearGradient(
+                                    colors: viewModel.selectedStyle.gradientColors,
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                            )
+                            .cornerRadius(12)
+                            .padding(.horizontal)
+                        }
+                        .padding(.top, 20)
+
+                        // Emotion input
+                        EmotionInputView(
+                            emotionText: $viewModel.emotionText,
+                            onSubmit: {
+                                Task {
+                                    await viewModel.generateArtwork()
+                                }
+                            },
+                            isLoading: viewModel.generationState.isLoading
+                        )
+                    }
 
                 case .analyzingEmotion, .generatingPrompt, .creatingArt:
                     LoadingView(state: viewModel.generationState)
@@ -102,6 +151,9 @@ struct ContentView: View {
                             withAnimation {
                                 viewModel.reset()
                             }
+                        },
+                        onSave: {
+                            showingSaveOptions = true
                         }
                     )
                 }
@@ -115,6 +167,14 @@ struct ContentView: View {
             }
             .sheet(isPresented: $showingSettings) {
                 SettingsView()
+            }
+            .sheet(isPresented: $showingStyleSelector) {
+                StyleSelectorView(selectedStyle: $viewModel.selectedStyle)
+            }
+            .sheet(isPresented: $showingSaveOptions) {
+                if let artwork = viewModel.currentArtwork {
+                    SaveArtworkView(artwork: artwork)
+                }
             }
         }
     }
